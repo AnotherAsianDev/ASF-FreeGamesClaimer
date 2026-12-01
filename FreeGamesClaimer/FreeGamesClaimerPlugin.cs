@@ -147,11 +147,22 @@ internal sealed partial class FreeGamesClaimerPlugin : IBotCommand {
 			}
 
 			(IReadOnlyCollection<string> commands, string? error) = await Source.FetchAsync(cancellationToken).ConfigureAwait(false);
+			bool fromReddit = true;
 
 			if (error != null) {
-				ASF.ArchiLogger.LogGenericWarning($"{Name}: {kind} failed, could not read Reddit ({error})");
+				// Reddit is the main source. When it can't be read, ask Steam's own search for games that are free right now.
+				ASF.ArchiLogger.LogGenericWarning($"{Name}: {kind}: could not read Reddit ({error}), asking Steam's search instead.");
 
-				return force ? $"Could not read Reddit: {error}" : null;
+				(List<string> searched, string? searchError) = await Store.SearchFreeNowAsync(cancellationToken).ConfigureAwait(false);
+
+				if (searchError != null) {
+					ASF.ArchiLogger.LogGenericWarning($"{Name}: {kind} failed, Steam's search did not work either ({searchError})");
+
+					return force ? $"Could not read Reddit ({error}) or Steam's search ({searchError})." : null;
+				}
+
+				commands = searched;
+				fromReddit = false;
 			}
 
 			DateTime now = DateTime.UtcNow;
@@ -166,7 +177,7 @@ internal sealed partial class FreeGamesClaimerPlugin : IBotCommand {
 			List<string> todo = commands.Where(x => force || !History.Attempted.TryGetValue(x, out DateTime last) || ((now - last) >= cooldown)).ToList();
 			int skipped = commands.Count - todo.Count;
 
-			string found = $"{commands.Count} command(s) on Reddit from the last {Config.MaxPostAgeDays} day(s)";
+			string found = fromReddit ? $"{commands.Count} command(s) on Reddit from the last {Config.MaxPostAgeDays} day(s)" : $"{commands.Count} game(s) at 100% off in Steam's search";
 
 			if (todo.Count == 0) {
 				string nothing = $"{Name}: {kind}: {found}, all already run in the last {Config.RetryAfterHours} h, nothing to do.";

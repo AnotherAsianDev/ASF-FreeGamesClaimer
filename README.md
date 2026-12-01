@@ -2,11 +2,13 @@
 
 ArchiSteamFarm plugin that claims temporarily free Steam games on all your bots. Replacement for ASFFreeGames.
 
-**Why a rewrite:** ASFFreeGames stopped loading on ASF 6.3.x / .NET 10 (`Method not found: WebProxy..ctor(String, Boolean)`, issue #143). This plugin has no proxy code, so that crash cannot happen. It sends one request to Reddit per check, plus one small public store request per new game (see below).
+**Why a rewrite:** ASFFreeGames stopped loading on ASF 6.3.x / .NET 10 (`Method not found: WebProxy..ctor(String, Boolean)`, issue #143). This plugin has no proxy code, so that crash cannot happen. It sends one request to Reddit per check (or one to Steam's search when Reddit is unreachable), plus one small public store request per new game (see below).
 
 ## How it works
 
 The Reddit account u/ASFinfo answers every free-game post with a ready-made command, e.g. `!addlicense asf a/4983490`. The plugin takes exactly that command from the comment, removes the `!` chat prefix and runs it in ASF. Because the command says `asf`, ASF applies it to all bots.
+
+**Backup source:** since Reddit started refusing server connections (feeds answer "Not Found"), the plugin falls back to Steam's own search for games at 100% off whenever Reddit can't be read. One request per check; every hit goes through the same check below. Packages (`s/ID`) can't be found this way, only through Reddit.
 
 **Only paid games that are free right now:** before a command runs, the plugin asks Steam's public store API about the game. It is claimed only if it normally costs money and is currently 100% off. Free-to-play games, games with a smaller discount and games without a price are skipped. Limited-time packages (`s/ID`) are usually not listed by the store API, so they are claimed without that check. If Steam can't be asked (network, rate limit), the game is retried at the next check. A skipped game is not asked again for 2 hours, a manual `freegames` asks again right away.
 
